@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logic Gate Lab</title>
+<style>
+:root{
+  --bg:#f3f5fa; --panel:#ffffff; --ink:#1b2232; --muted:#5d6678; --line:#d5dae5;
+  --accent:#3451d1; --accent-soft:#e6ebff;
+  --gate-fill:#ffffff; --gate-stroke:#1b2232; --wire:#9aa3b5;
+  --on:#d9480f; --on-soft:#fff0e6; --off:#3b6fd8; --off-soft:#e7efff;
+  --good:#2b8a3e; --good-soft:#e6f6ea; --bad:#c92a2a; --bad-soft:#fdeaea;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#11151f; --panel:#1a2030; --ink:#e8ecf5; --muted:#9aa4b8; --line:#2f374a;
+    --accent:#7d95ff; --accent-soft:#252f4d;
+    --gate-fill:#232a3d; --gate-stroke:#e8ecf5; --wire:#5d6780;
+    --on:#ff8a3d; --on-soft:#3a2617; --off:#6f9bff; --off-soft:#1c2a47;
+    --good:#51cf66; --good-soft:#18301f; --bad:#ff6b6b; --bad-soft:#3a1c1f;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.45}
+header{padding:18px 20px 6px;max-width:1200px;margin:0 auto}
+h1{margin:0;font-size:1.6rem}
+.sub{margin:2px 0 0;color:var(--muted)}
+main{max-width:1200px;margin:0 auto;padding:10px 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.controls{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end;margin-bottom:14px}
+.group .title{display:block;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);padding:7px 12px;font:inherit;font-size:.95rem;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.opts{display:flex;flex-direction:column;gap:4px}
+.check{display:flex;align-items:center;gap:6px;font-size:.95rem;cursor:pointer}
+.task{font-size:1.1rem;font-weight:600;margin:4px 0 8px}
+.board{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px;overflow-x:auto}
+#circuit{display:block;margin:0 auto;width:100%;height:auto}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.btn{font:inherit;border-radius:10px;padding:9px 16px;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.msg{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--accent-soft)}
+.msg:empty{display:none}
+.msg.good{background:var(--good-soft);color:var(--good);font-weight:600}
+.msg.bad{background:var(--bad-soft);color:var(--bad)}
+.score{display:flex;gap:16px;margin-left:auto;color:var(--muted);font-size:.95rem}
+.score b{color:var(--ink)}
+.ttwrap{margin-top:14px}
+.ttwrap summary,.guide summary{font-weight:700;cursor:pointer;font-size:1.05rem}
+#tt{max-height:320px;overflow:auto;margin-top:8px}
+.legend{font-size:.85rem;color:var(--muted);margin:6px 0}
+
+/* circuit drawing */
+svg text{font-family:inherit}
+.wire{fill:none;stroke:var(--wire);stroke-width:3;stroke-linejoin:round;transition:stroke .2s}
+.wire.on{stroke:var(--on)}
+.wire.off{stroke:var(--off)}
+.gate{fill:none;stroke:var(--gate-stroke);stroke-width:2.5;stroke-linejoin:round}
+.gate .body{fill:var(--gate-fill)}
+.gname{fill:var(--muted);font-size:12px;font-weight:700;text-anchor:middle;stroke:none}
+.node .box{fill:var(--panel);stroke:var(--gate-stroke);stroke-width:2}
+.node .lbl{fill:var(--ink);font-size:17px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.val rect{fill:var(--panel);stroke:var(--line);stroke-width:2}
+.val text{fill:var(--ink);font-size:16px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.val.v1 rect{fill:var(--on-soft);stroke:var(--on)}
+.val.v1 text{fill:var(--on)}
+.val.v0 rect{fill:var(--off-soft);stroke:var(--off)}
+.val.v0 text{fill:var(--off)}
+.val.q rect{stroke-dasharray:4 3;stroke:var(--accent)}
+.val.q text{fill:var(--accent)}
+.val.good rect{stroke:var(--good);stroke-width:3.5;stroke-dasharray:none}
+.val.bad rect{stroke:var(--bad);stroke-width:3.5;stroke-dasharray:none}
+.clickable{cursor:pointer;outline:none}
+.clickable:hover rect,.clickable:focus-visible rect{stroke:var(--accent);stroke-width:3.5}
+.goal{fill:var(--ink);font-size:13px;font-weight:700;text-anchor:middle}
+
+/* gate guide + truth tables */
+.gcard{display:grid;grid-template-columns:84px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.gcard:first-child{border-top:0}
+.gcard svg{width:84px;height:auto;margin-top:4px}
+.gcard h3{margin:0;font-size:1rem}
+.gcard p{margin:2px 0 6px;font-size:.88rem;color:var(--muted)}
+.tt{border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}
+.tt th,.tt td{border:1px solid var(--line);padding:2px 9px;text-align:center}
+.tt th{background:var(--bg)}
+.tt tr.match td{background:var(--good-soft)}
+.tt tr.cur td{background:var(--accent-soft);font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <h1>Logic Gate Lab</h1>
+  <p class="sub">Trace signals through logic gates. 1 = ON, 0 = OFF.</p>
+</header>
+
+<main>
+  <section class="card">
+    <div class="controls">
+      <div class="group">
+        <span class="title">Gates</span>
+        <div class="seg" data-key="set">
+          <button data-val="basic" aria-pressed="true">AND · OR · NOT</button>
+          <button data-val="all" aria-pressed="false">All 7</button>
+        </div>
+      </div>
+      <div class="group">
+        <span class="title">Mode</span>
+        <div class="seg" data-key="mode">
+          <button data-val="easy" aria-pressed="true">Find the output</button>
+          <button data-val="hard" aria-pressed="false">Find the inputs</button>
+        </div>
+      </div>
+      <div class="group">
+        <span class="title">Level</span>
+        <div class="seg" data-key="level">
+          <button data-val="1" aria-pressed="true">1</button>
+          <button data-val="2" aria-pressed="false">2</button>
+          <button data-val="3" aria-pressed="false">3</button>
+          <button data-val="4" aria-pressed="false">4</button>
+        </div>
+      </div>
+      <div class="group opts">
+        <label class="check" id="everyWrap"><input type="checkbox" id="everyGate"> Answer every gate</label>
+        <label class="check"><input type="checkbox" id="showNames"> Show gate names</label>
+      </div>
+    </div>
+
+    <p class="task" id="task"></p>
+    <div class="board"><svg id="circuit" role="group" aria-label="Logic circuit"></svg></div>
+    <div class="msg" id="msg" role="status" aria-live="polite"></div>
+
+    <div class="actions">
+      <button class="btn primary" id="checkBtn">Check</button>
+      <button class="btn" id="newBtn">New circuit</button>
+      <button class="btn" id="solveBtn">Show solution</button>
+      <div class="score" id="score"></div>
+    </div>
+
+    <details class="ttwrap" id="ttWrap" hidden>
+      <summary>Truth table for this circuit</summary>
+      <p class="legend" id="ttLegend"></p>
+      <div id="tt"></div>
+    </details>
+  </section>
+
+  <aside class="card guide">
+    <details open>
+      <summary>Gate guide</summary>
+      <div id="guideList"></div>
+    </details>
+  </aside>
+</main>
+
+<script>
+/* ---------- Gate definitions ---------- */
+const GATES = {
+  AND:  {arity:2, fn:(a,b)=>a&b,          rule:"Output is 1 only when BOTH inputs are 1."},
+  OR:   {arity:2, fn:(a,b)=>a|b,          rule:"Output is 1 when AT LEAST ONE input is 1."},
+  NOT:  {arity:1, fn:(a)=>a?0:1,          rule:"Flips the input: 1 becomes 0 and 0 becomes 1."},
+  NAND: {arity:2, fn:(a,b)=>(a&b)?0:1,    rule:"NOT AND: output is 0 only when both inputs are 1."},
+  NOR:  {arity:2, fn:(a,b)=>(a|b)?0:1,    rule:"NOT OR: output is 1 only when both inputs are 0."},
+  XOR:  {arity:2, fn:(a,b)=>a^b,          rule:"Exclusive OR: output is 1 when the inputs are DIFFERENT."},
+  XNOR: {arity:2, fn:(a,b)=>(a^b)?0:1,    rule:"Output is 1 when the inputs are the SAME."}
+};
+const SETS = {
+  basic:["AND","OR","NOT"],
+  all:["AND","OR","NOT","NAND","NOR","XOR","XNOR"]
+};
+/* depth = layers of gates; gates/leaves = allowed [min,max] counts */
+const LEVELS = {
+  1:{depth:1, gates:[1,1], leaves:[1,2]},
+  2:{depth:2, gates:[2,3], leaves:[2,4]},
+  3:{depth:3, gates:[3,5], leaves:[3,5]},
+  4:{depth:4, gates:[4,7], leaves:[4,6]}
+};
+/* layout constants */
+const COL = 160, SP = 80, TOP = 50, IN_X = 16, FIRST = 180;
+
+const state = {
+  set:"basic", mode:"easy", level:1, everyGate:false, showNames:false,
+  c:null, inputs:{}, answers:{}, marks:{}, target:null,
+  revealed:false, done:false, missed:false,
+  solved:0, streak:0, best:0
+};
+
+const $ = s => document.querySelector(s);
+const rnd = n => Math.floor(Math.random()*n);
+const pick = a => a[rnd(a.length)];
+
+/* ---------- Circuit generation ---------- */
+function build(rem, deep, parentType, pool){
+  if (rem === 0 || (!deep && Math.random() < 0.4)) return {kind:"input", children:[]};
+  const choices = parentType === "NOT" ? pool.filter(t => t !== "NOT") : pool;
+  const type = pick(choices);
+  const n = {kind:"gate", type, children:[]};
+  if (GATES[type].arity === 1) {
+    n.children.push(build(rem-1, deep, type, pool));
+  } else {
+    const deepSide = rnd(2);
+    for (let i = 0; i < 2; i++) n.children.push(build(rem-1, deep && i === deepSide, type, pool));
+  }
+  return n;
+}
+function count(n){
+  if (n.kind === "input") return {g:0, l:1};
+  return n.children.map(count).reduce((a,b)=>({g:a.g+b.g, l:a.l+b.l}), {g:1, l:0});
+}
+function generate(){
+  const cfg = LEVELS[state.level], pool = SETS[state.set];
+  let root;
+  for (let i = 0; i < 5000; i++){
+    root = build(cfg.depth, true, null, pool);
+    const k = count(root);
+    if (k.g >= cfg.gates[0] && k.g <= cfg.gates[1] && k.l >= cfg.leaves[0] && k.l <= cfg.leaves[1]) break;
+  }
+  return layout(root, cfg.depth);
+}
+function layout(root, D){
+  const nodes = [], inputs = [], gates = [];
+  (function walk(n, depth, parent, slot){
+    n.id = nodes.length; nodes.push(n);
+    n.depth = depth; n.parent = parent; n.slot = slot;
+    if (n.kind === "input"){
+      n.name = String.fromCharCode(65 + inputs.length);
+      n.y = TOP + inputs.length * SP;
+      n.outX = IN_X + 64;
+      inputs.push(n);
+    } else {
+      n.children.forEach((ch,i) => walk(ch, depth+1, n, i));
+      n.y = n.children.reduce((s,ch)=>s+ch.y, 0) / n.children.length;
+      n.x = FIRST + (D-1-depth) * COL;
+      n.outX = n.x + 70;
+      gates.push(n);
+    }
+  })(root, 0, null, 0);
+  const outX = FIRST + (D-1)*COL + 70 + 56;
+  return {root, nodes, inputs, gates, D, outX,
+          width: outX + 72 + 16,
+          height: TOP*2 + (inputs.length-1)*SP};
+}
+function evaluate(c, inputs){
+  const v = {};
+  (function ev(n){
+    const r = n.kind === "input" ? inputs[n.name] : GATES[n.type].fn(...n.children.map(ev));
+    v[n.id] = r; return r;
+  })(c.root);
+  return v;
+}
+function combos(c){
+  const k = c.inputs.length, rows = [];
+  for (let m = 0; m < (1<<k); m++){
+    const inp = {};
+    c.inputs.forEach((n,i) => inp[n.name] = (m >> (k-1-i)) & 1);
+    rows.push({inp, out: evaluate(c, inp)[c.root.id]});
+  }
+  return rows;
+}
+
+/* ---------- Gate symbols (local coords: inputs at x=0, output at x=70) ---------- */
+function gateShape(t){
+  const fam = (t==="AND"||t==="NAND") ? "and" : (t==="NOT" ? "not" : "or");
+  const xor = t==="XOR" || t==="XNOR";
+  const bubble = t==="NAND" || t==="NOR" || t==="XNOR";
+  const back = fam==="and" ? 10 : fam==="not" ? 14 : (xor ? 8.5 : 14.5);
+  let s = fam==="not"
+    ? `<line x1="0" y1="0" x2="${back}" y2="0"/>`
+    : `<line x1="0" y1="-10" x2="${back}" y2="-10"/><line x1="0" y1="10" x2="${back}" y2="10"/>`;
+  if (fam==="and") s += `<path class="body" d="M10,-20 H40 A20,20 0 0 1 40,20 H10 Z"/>`;
+  else if (fam==="or") s += `<path class="body" d="M10,-20 Q40,-20 60,0 Q40,20 10,20 Q22,0 10,-20 Z"/>`;
+  else s += `<path class="body" d="M14,-18 L50,0 L14,18 Z"/><circle class="body" cx="55" cy="0" r="5"/><line x1="60" y1="0" x2="70" y2="0"/>`;
+  if (xor) s += `<path d="M4,-20 Q16,0 4,20"/>`;
+  if (fam !== "not") s += bubble ? `<circle class="body" cx="65" cy="0" r="5"/>` : `<line x1="60" y1="0" x2="70" y2="0"/>`;
+  return s;
+}
+
+/* ---------- Game flow ---------- */
+function askIds(){
+  if (state.mode !== "easy") return [];
+  return state.everyGate ? state.c.gates.map(g => g.id) : [state.c.root.id];
+}
+function newRound(){
+  const c = state.c = generate();
+  c.rows = combos(c);
+  state.answers = {}; state.marks = {};
+  state.revealed = false; state.done = false; state.missed = false;
+  state.inputs = {};
+  if (state.mode === "easy"){
+    c.inputs.forEach(n => state.inputs[n.name] = rnd(2));
+  } else {
+    c.inputs.forEach(n => state.inputs[n.name] = null);
+    state.target = rnd(2);
+    if (!c.rows.some(r => r.out === state.target)) state.target = 1 - state.target;
+  }
+  setMsg("", "");
+  render();
+}
+function check(){
+  if (state.done) return;
+  const c = state.c;
+  if (state.mode === "easy"){
+    const ids = askIds();
+    if (ids.some(id => state.answers[id] === undefined)){
+      setMsg(ids.length > 1 ? "Fill in every ? before checking." : "Click the ? to pick 0 or 1 for the output first.", "");
+      return;
+    }
+    const vals = evaluate(c, state.inputs);
+    let wrong = 0;
+    ids.forEach(id => {
+      const ok = state.answers[id] === vals[id];
+      state.marks[id] = ok ? "good" : "bad";
+      if (!ok) wrong++;
+    });
+    if (wrong === 0) win(ids.length > 1 ? "Every gate is correct!" : "Correct!");
+    else {
+      miss();
+      setMsg(ids.length > 1
+        ? `${ids.length - wrong} of ${ids.length} correct. Fix the boxes outlined in red.`
+        : "Not quite. Work through one gate at a time, left to right, and try again.", "bad");
+    }
+  } else {
+    if (c.inputs.some(n => state.inputs[n.name] === null)){
+      setMsg("Set every input to 0 or 1 first.", "");
+      return;
+    }
+    const out = evaluate(c, state.inputs)[c.root.id];
+    state.revealed = true;
+    if (out === state.target){
+      const n = c.rows.filter(r => r.out === state.target).length;
+      win(`You did it! ${n === 1 ? "That's the only combination that works." : `That's 1 of ${n} input combinations that work.`}`);
+    } else {
+      miss();
+      setMsg(`Those inputs make the output ${out}, but the goal is ${state.target}. Follow the colored wires to see what each gate did, then change your inputs.`, "bad");
+    }
+  }
+  render();
+}
+function win(text){
+  state.done = true; state.revealed = true; state.solved++;
+  if (!state.missed){ state.streak++; state.best = Math.max(state.best, state.streak); }
+  setMsg(text + " Click any input to explore, or press New circuit.", "good");
+}
+function miss(){ state.missed = true; state.streak = 0; }
+function showSolution(){
+  if (state.done) return;
+  const c = state.c;
+  if (state.mode === "hard"){
+    Object.assign(state.inputs, pick(c.rows.filter(r => r.out === state.target)).inp);
+  }
+  state.done = true; state.revealed = true; state.marks = {}; state.streak = 0;
+  setMsg(state.mode === "hard"
+    ? "Here is one combination that works. Open the truth table below to see every answer."
+    : "Here is the solution. Follow the colored wires gate by gate.", "");
+  render();
+}
+function onActivate(el){
+  const act = el.dataset.act;
+  if (act === "in"){
+    const k = el.dataset.name, v = state.inputs[k];
+    state.inputs[k] = v === null ? 0 : 1 - v;
+    if (!state.done){ state.revealed = false; setMsg("", ""); }
+  } else if (act === "ans"){
+    const id = +el.dataset.id, v = state.answers[id];
+    state.answers[id] = v === undefined ? 0 : 1 - v;
+    delete state.marks[id];
+  }
+  render();
+}
+function setMsg(text, kind){
+  const m = $("#msg"); m.textContent = text; m.className = "msg " + (kind || "");
+}
+
+/* ---------- Rendering ---------- */
+function render(){ renderTask(); renderCircuit(); renderTable(); renderScore(); renderButtons(); }
+
+function renderTask(){
+  let t;
+  if (state.done) t = "Explore: click any input to watch the signals change.";
+  else if (state.mode === "hard") t = `Find inputs that make the output ${state.target}. Click each input to set it to 0 or 1.`;
+  else if (state.everyGate) t = "Fill in the output of every gate. Click each ? to choose 0 or 1.";
+  else t = "What is the output? Click the ? to choose 0 or 1, then press Check.";
+  $("#task").textContent = t;
+}
+
+function valBox(cx, cy, v, extra, attrs){
+  const cls = v === 1 ? "v1" : v === 0 ? "v0" : "q";
+  const text = (v === 0 || v === 1) ? v : "?";
+  const a = attrs ? `${attrs} tabindex="0" role="button"` : "";
+  return `<g class="val ${cls} ${extra || ""}${attrs ? " clickable" : ""}" transform="translate(${cx},${cy})" ${a}>` +
+         `<rect x="-13" y="-12" width="26" height="24" rx="6"/><text x="0" y="1">${text}</text></g>`;
+}
+function markOf(id){ return state.marks[id] || ""; }
+
+function renderCircuit(){
+  const c = state.c, svg = $("#circuit");
+  const allSet = c.inputs.every(n => state.inputs[n.name] !== null);
+  const vals = (state.revealed && allSet) ? evaluate(c, state.inputs) : null;
+  const asks = new Set(askIds());
+  const r = c.root;
+  let wires = "", gates = "", top = "";
+
+  for (const node of c.nodes){
+    if (!node.parent) continue;
+    const p = node.parent;
+    const ty = p.children.length === 1 ? p.y : p.y + (node.slot === 0 ? -10 : 10);
+    const sx = node.outX, sy = node.y, tx = p.x, mx = tx - 30;
+    const d = Math.abs(sy - ty) < 0.5 ? `M${sx},${sy} H${tx}` : `M${sx},${sy} H${mx} V${ty} H${tx}`;
+    wires += `<path class="wire ${vals ? (vals[node.id] ? "on" : "off") : ""}" d="${d}"/>`;
+  }
+  wires += `<path class="wire ${vals ? (vals[r.id] ? "on" : "off") : ""}" d="M${r.outX},${r.y} H${c.outX}"/>`;
+
+  for (const g of c.gates){
+    gates += `<g class="gate" transform="translate(${g.x},${g.y})">${gateShape(g.type)}` +
+             (state.showNames ? `<text class="gname" x="35" y="36">${g.type}</text>` : "") + `</g>`;
+    if (g === r) continue;
+    if (vals) top += valBox(g.outX + 22, g.y, vals[g.id], "", "");
+    else if (asks.has(g.id))
+      top += valBox(g.outX + 22, g.y, state.answers[g.id], markOf(g.id),
+                    `data-act="ans" data-id="${g.id}" aria-label="Gate output, click to change"`);
+  }
+
+  const canClickInputs = state.mode === "hard" || state.done;
+  for (const inp of c.inputs){
+    top += `<g class="node" transform="translate(${IN_X},${inp.y})"><rect class="box" x="0" y="-19" width="64" height="38" rx="9"/>` +
+           `<text class="lbl" x="17" y="1">${inp.name}</text></g>`;
+    top += valBox(IN_X + 44, inp.y, state.inputs[inp.name], "",
+                  canClickInputs ? `data-act="in" data-name="${inp.name}" aria-label="Input ${inp.name}, click to change"` : "");
+  }
+
+  const outV = vals ? vals[r.id] : (state.mode === "easy" ? state.answers[r.id] : null);
+  const outClick = state.mode === "easy" && !state.done;
+  top += `<g class="node" transform="translate(${c.outX},${r.y})"><rect class="box" x="0" y="-19" width="72" height="38" rx="9"/>` +
+         `<text class="lbl" x="53" y="1" style="font-size:13px">OUT</text></g>`;
+  top += valBox(c.outX + 22, r.y, outV, outClick ? markOf(r.id) : "",
+                outClick ? `data-act="ans" data-id="${r.id}" aria-label="Circuit output, click to change"` : "");
+  if (state.mode === "hard")
+    top += `<text class="goal" x="${c.outX + 36}" y="${r.y - 28}">GOAL = ${state.target}</text>`;
+
+  // keep keyboard focus on the same box after re-render
+  const a = document.activeElement;
+  let key = null;
+  if (a && svg.contains(a) && a.dataset)
+    key = a.dataset.act === "in" ? `[data-name="${a.dataset.name}"]` : `[data-id="${a.dataset.id}"]`;
+
+  svg.setAttribute("viewBox", `0 0 ${c.width} ${c.height}`);
+  svg.style.maxWidth = (c.width * 1.5) + "px";
+  svg.innerHTML = wires + gates + top;
+
+  if (key){ const el = svg.querySelector(key); if (el) el.focus(); }
+}
+
+function renderTable(){
+  const wrap = $("#ttWrap"), c = state.c;
+  if (!state.done){ wrap.hidden = true; return; }
+  wrap.hidden = false;
+  const names = c.inputs.map(n => n.name);
+  let h = `<table class="tt"><thead><tr>${names.map(x => `<th>${x}</th>`).join("")}<th>OUT</th></tr></thead><tbody>`;
+  for (const row of c.rows){
+    const cur = names.every(k => row.inp[k] === state.inputs[k]);
+    const match = state.mode === "hard" && row.out === state.target;
+    h += `<tr class="${match ? "match" : ""} ${cur ? "cur" : ""}">${names.map(k => `<td>${row.inp[k]}</td>`).join("")}<td><b>${row.out}</b></td></tr>`;
+  }
+  $("#tt").innerHTML = h + "</tbody></table>";
+  $("#ttLegend").textContent = state.mode === "hard"
+    ? `Blue row = inputs on the circuit now. Green rows reach the goal of ${state.target}.`
+    : "Blue row = inputs on the circuit now.";
+}
+
+function renderScore(){
+  $("#score").innerHTML = `<span>Solved <b>${state.solved}</b></span><span>Streak <b>${state.streak}</b></span><span>Best <b>${state.best}</b></span>`;
+}
+function renderButtons(){
+  $("#checkBtn").disabled = state.done;
+  $("#solveBtn").disabled = state.done;
+}
+
+function renderGuide(){
+  $("#guideList").innerHTML = SETS[state.set].map(t => {
+    const G = GATES[t];
+    let rows;
+    if (G.arity === 1){
+      rows = `<tr><th>A</th><th>Out</th></tr><tr><td>0</td><td><b>1</b></td></tr><tr><td>1</td><td><b>0</b></td></tr>`;
+    } else {
+      rows = `<tr><th>A</th><th>B</th><th>Out</th></tr>`;
+      for (const [a,b] of [[0,0],[0,1],[1,0],[1,1]]) rows += `<tr><td>${a}</td><td>${b}</td><td><b>${G.fn(a,b)}</b></td></tr>`;
+    }
+    return `<div class="gcard"><svg viewBox="-4 -24 78 48" aria-hidden="true"><g class="gate">${gateShape(t)}</g></svg>` +
+           `<div><h3>${t}</h3><p>${G.rule}</p><table class="tt">${rows}</table></div></div>`;
+  }).join("");
+}
+
+/* ---------- Wiring up controls ---------- */
+document.querySelectorAll(".seg").forEach(seg => seg.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const key = seg.dataset.key;
+  const val = key === "level" ? +b.dataset.val : b.dataset.val;
+  if (state[key] === val) return;
+  state[key] = val;
+  seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  if (key === "set") renderGuide();
+  $("#everyWrap").hidden = state.mode !== "easy";
+  newRound();
+}));
+$("#everyGate").addEventListener("change", e => { state.everyGate = e.target.checked; newRound(); });
+$("#showNames").addEventListener("change", e => { state.showNames = e.target.checked; renderCircuit(); });
+$("#checkBtn").addEventListener("click", check);
+$("#newBtn").addEventListener("click", newRound);
+$("#solveBtn").addEventListener("click", showSolution);
+
+const svgEl = $("#circuit");
+svgEl.addEventListener("click", e => { const el = e.target.closest("[data-act]"); if (el) onActivate(el); });
+svgEl.addEventListener("keydown", e => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const el = e.target.closest("[data-act]");
+  if (el){ e.preventDefault(); onActivate(el); }
+});
+
+renderGuide();
+newRound();
+</script>
+</body>
+</html>
